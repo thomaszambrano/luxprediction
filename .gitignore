@@ -12,7 +12,7 @@ wheels/
 .ipynb_checkpoints/
 .DS_Store
 .env
-data/
+/data/
 models/*.pt
 models/*.joblib
 mlruns/
