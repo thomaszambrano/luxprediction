@@ -8,8 +8,10 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "nba-api>=1.12.0",
     "numpy>=2.5.4",
     "pandas>=3.1.0",
+    "pyarrow>=26.0.0",
     "scikit-learn>=1.9.1",
 ]
 
@@ -22,7 +24,10 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "jupyter>=1.1.1",
+    "matplotlib>=3.11.2",
     "mypy>=2.4.1",
+    "pandas-stubs>=3.1.0.261029",
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
     "ruff>=0.17.3",
@@ -41,3 +46,7 @@ strict = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[[tool.mypy.overrides]]
+module = ["nba_api.*"]
+ignore_missing_imports = true
