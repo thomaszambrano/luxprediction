@@ -1,0 +1,102 @@
+# LuxPrediction
+
+Predicts the probability that the home team wins an NBA game.
+
+The model outputs a calibrated probability, not a pick. When it says 70%, the
+home team wins about 70% of the time.
+
+## Results
+
+Trained on the 2010-11 through 2023-24 seasons and scored once on the two
+most recent seasons it had never seen (2,643 games):
+
+| model | log loss | Brier | accuracy | ROC AUC |
+|---|---|---|---|---|
+| **logistic regression** | **0.6073** | **0.2097** | **67.6%** | **0.725** |
+| Elo alone | 0.6274 | 0.2184 | 64.8% | 0.714 |
+| always pick the home team | 0.6897 | 0.2483 | 55.0% | 0.500 |
+
+Log loss is the headline, not accuracy: the model is a probability forecast,
+and accuracy throws away everything except which side of 50% a prediction
+fell on. Always picking the home team already gets 55% in the NBA, which is
+why accuracy alone flatters a model that has learned nothing.
+
+## How it works
+
+1. **Ingest** — game logs per season from the NBA stats API.
+2. **Clean** — drop preseason, corrupt and incomplete games; derive which
+   team was at home.
+3. **Validate** — refuse to go further if the invariants fail (two rows per
+   game, exactly one home team, no zero-minute games).
+4. **Features** — one row per game with pre-game form only: Elo rating, rest
+   days, back-to-backs, and rolling win rate, net rating and eFG% over the
+   last 5 and 10 games.
+5. **Model** — logistic regression, with imputation and scaling fit on the
+   training seasons alone.
+
+### No leakage
+
+Every feature answers "what did we know the moment before tip-off". Rolling
+windows are shifted by one game within team and season, and Elo records a
+team's rating on the row before applying that game's result. This is enforced
+by tests, and audited against the real data by recomputing feature values
+from raw team history: 3,154 values checked, zero mismatches.
+
+The train/validation/test split is chronological, never random. A random
+split would let the model learn from games played after the ones it is
+scored on, which is not a situation it will ever face.
+
+## Usage
+
+```bash
+uv sync --dev
+
+# Download raw season data (skips seasons already on disk).
+uv run python -c "from luxprediction.data.ingest import ingest_seasons, season_range; \
+    from pathlib import Path; \
+    ingest_seasons(season_range(2010, 2025), Path('data/raw'))"
+
+# Raw -> clean -> validated -> features.
+uv run luxprediction
+
+# Train, score against both baselines, save the model and its card.
+uv run python scripts/train_model.py
+```
+
+## Limitations
+
+- **No roster information.** Injuries, rest decisions and trades are invisible
+  to the model. A team missing its best player looks exactly like a healthy
+  one.
+- **Team-level only.** Player-level modelling, point spreads and over/under
+  totals are out of scope.
+- **Cold starts.** The first few games of a season have no rolling window, so
+  predictions there lean almost entirely on a mean-reverted Elo rating.
+- **Home advantage is shrinking.** It has drifted down over the ingested
+  seasons, and the model slightly over-predicts home wins on recent data
+  (0.564 predicted against 0.550 observed).
+- **Unofficial data source.** The NBA stats API is not a supported public API.
+  It is rate limited and can change without notice.
+
+## Not betting advice
+
+This is a learning project in applied ML engineering. It is not a betting
+tool, its probabilities carry no edge over any market, and it should not be
+used to decide where to put money.
+
+## Development
+
+```bash
+uv run ruff check .          # lint
+uv run mypy src tests        # strict type check
+uv run pytest                # tests
+```
+
+Design decisions are recorded in [`docs/decisions/`](docs/decisions/).
+
+### A note for macOS
+
+`uv` marks the editable install's `.pth` file with the macOS hidden flag, and
+CPython 3.12.12 and later skip hidden `.pth` files. That keeps `src/` out of
+`sys.path`, so scripts need `PYTHONPATH=src` until `uv` is updated. The test
+suite works around this through pytest's `pythonpath` setting.
