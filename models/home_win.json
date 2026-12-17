@@ -1,6 +1,6 @@
 {
-  "trained_at": "2026-12-17T13:36:59+00:00",
-  "train_seasons": "2010-2023",
+  "trained_at": "2026-12-17T17:32:49+00:00",
+  "train_seasons": "2010-2024",
   "features": [
     "elo_diff",
     "net_rating_diff_10",
@@ -15,11 +15,11 @@
   ],
   "scores": {
     "test": {
-      "games": 2643,
-      "log_loss": 0.6073,
-      "brier": 0.2097,
-      "accuracy": 0.6757,
-      "roc_auc": 0.7254
+      "games": 1322,
+      "log_loss": 0.605,
+      "brier": 0.2084,
+      "accuracy": 0.6823,
+      "roc_auc": 0.7273
     }
   }
 }

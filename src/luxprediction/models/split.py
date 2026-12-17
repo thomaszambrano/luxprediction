@@ -10,9 +10,9 @@ from dataclasses import dataclass
 import pandas as pd
 
 # Last season of train, then last season of validation. With seasons
-# 2010-2025 ingested this leaves 12 seasons to train on, 2 to tune on, and
-# the two most recent seasons untouched until the model is final.
-DEFAULT_BOUNDARIES = (2021, 2023)
+# 2010-2025 ingested this leaves 13 seasons to train on, 2 to tune on, and
+# the most recent completed season untouched until the model is final.
+DEFAULT_BOUNDARIES = (2022, 2024)
 
 
 @dataclass(frozen=True)

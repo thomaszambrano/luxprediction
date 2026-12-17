@@ -12,17 +12,25 @@ import pandas as pd
 from luxprediction.models.baseline import always_home, elo_only
 from luxprediction.models.evaluate import calibration_table, compare, score
 from luxprediction.models.persist import ModelCard, now, save_model
-from luxprediction.models.split import split_by_season
+from luxprediction.models.split import DEFAULT_BOUNDARIES, split_by_season
 from luxprediction.models.train import FEATURE_COLUMNS, fit, predict, target
 
 logger = logging.getLogger(__name__)
 
 
-def main(features_path: Path = Path("data/processed/games_features.parquet")) -> None:
+def main(
+    features_path: Path = Path("data/processed/games_features.parquet"),
+    boundaries: tuple[int, int] = DEFAULT_BOUNDARIES,
+    through_season: int | None = None,
+) -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
     features = pd.read_parquet(features_path)
-    split = split_by_season(features)
+    # A season in progress has too few games per team for the rolling windows
+    # to be filled, so it is never trained or scored on.
+    last_complete = through_season if through_season is not None else boundaries[1] + 1
+    features = features[features["season"] <= last_complete]
+    split = split_by_season(features, boundaries)
     logger.info("%s\n", split.describe().to_string(index=False))
 
     # Tune and compare on validation; the test seasons stay untouched.

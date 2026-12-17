@@ -7,14 +7,14 @@ home team wins about 70% of the time.
 
 ## Results
 
-Trained on the 2010-11 through 2023-24 seasons and scored once on the two
-most recent seasons it had never seen (2,643 games):
+Trained on the 2010-11 through 2024-25 seasons and scored once on the most
+recent completed season it had never seen, 2025-26 (1,322 games):
 
 | model | log loss | Brier | accuracy | ROC AUC |
 |---|---|---|---|---|
-| **logistic regression** | **0.6073** | **0.2097** | **67.6%** | **0.725** |
-| Elo alone | 0.6274 | 0.2184 | 64.8% | 0.714 |
-| always pick the home team | 0.6897 | 0.2483 | 55.0% | 0.500 |
+| **logistic regression** | **0.6050** | **0.2084** | **68.2%** | **0.727** |
+| Elo alone | 0.6229 | 0.2158 | 65.5% | 0.718 |
+| always pick the home team | 0.6879 | 0.2474 | 55.5% | 0.500 |
 
 Log loss is the headline, not accuracy: the model is a probability forecast,
 and accuracy throws away everything except which side of 50% a prediction
@@ -33,6 +33,13 @@ why accuracy alone flatters a model that has learned nothing.
    last 5 and 10 games.
 5. **Model** — logistic regression, with imputation and scaling fit on the
    training seasons alone.
+6. **Predict** — the published schedule supplies games that have not been
+   played; the same feature code builds their rows from completed games
+   alone.
+
+The serving path was checked against the training path on a real 15-game
+slate: all ten model features matched exactly. Without that, the model would
+be scored on a feature distribution it never saw.
 
 ### No leakage
 
@@ -61,7 +68,22 @@ uv run luxprediction
 
 # Train, score against both baselines, save the model and its card.
 uv run python scripts/train_model.py
+
+# Predict the next slate of scheduled games.
+uv run luxprediction-predict
 ```
+
+```
+ game_date   matchup home_win_probability favourite  elo_diff
+2026-12-17 DAL @ PHI                66.5%       PHI        83
+2026-12-17 ATL @ DEN                58.6%       DEN        16
+2026-12-17 POR @ IND                48.9%       POR      -118
+```
+
+Predicting refuses rather than guesses in two cases: if the saved model's
+feature list no longer matches the code, and if the newest game on disk is
+more than a week older than the games being predicted, which would mean the
+rolling form describes teams as they were, not as they are.
 
 ## Limitations
 
@@ -73,8 +95,11 @@ uv run python scripts/train_model.py
 - **Cold starts.** The first few games of a season have no rolling window, so
   predictions there lean almost entirely on a mean-reverted Elo rating.
 - **Home advantage is shrinking.** It has drifted down over the ingested
-  seasons, and the model slightly over-predicts home wins on recent data
-  (0.564 predicted against 0.550 observed).
+  seasons, from 0.581 across the training seasons to 0.555 in the test
+  season, so the model slightly over-predicts home wins on recent data.
+- **One test season.** The headline numbers come from 1,322 games. That is
+  enough to separate the model from both baselines, but not enough to read
+  small differences between model variants.
 - **Unofficial data source.** The NBA stats API is not a supported public API.
   It is rate limited and can change without notice.
 
