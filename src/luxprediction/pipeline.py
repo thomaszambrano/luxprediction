@@ -8,6 +8,7 @@ import pandas as pd
 from luxprediction.data.clean import clean_games, load_raw, save_interim
 from luxprediction.data.validate import validate_games
 from luxprediction.features.build import save_features, to_game_level
+from luxprediction.features.elo import add_elo
 from luxprediction.features.rolling import build_features
 
 logger = logging.getLogger(__name__)
@@ -32,7 +33,7 @@ def run(
     save_interim(clean, interim_dir)
     logger.info("Cleaned to %s team rows", f"{len(clean):,}")
 
-    games = to_game_level(clean)
+    games = add_elo(to_game_level(clean))
     features = build_features(games)
     path = save_features(features, processed_dir)
     logger.info(
