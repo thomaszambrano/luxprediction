@@ -39,5 +39,10 @@ def ingest_seasons(seasons: list[str], raw_dir: Path, overwrite: bool = False) -
         time.sleep(2)
 
 
+def season_label(start_year: int) -> str:
+    """The API's name for a season, e.g. 2026 -> "2026-27"."""
+    return f"{start_year}-{str(start_year + 1)[-2:]}"
+
+
 def season_range(start_year: int, end_year: int) -> list[str]:
-    return [f"{year}-{str(year + 1)[-2:]}" for year in range(start_year, end_year + 1)]
+    return [season_label(year) for year in range(start_year, end_year + 1)]
