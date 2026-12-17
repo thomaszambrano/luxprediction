@@ -5,6 +5,11 @@ Predicts the probability that the home team wins an NBA game.
 The model outputs a calibrated probability, not a pick. When it says 70%, the
 home team wins about 70% of the time.
 
+> Statistics courtesy of [NBA.com](https://www.nba.com/stats). This is a
+> private, non-commercial project. It is not affiliated with or endorsed by
+> the NBA, and it is not a betting tool. No NBA data is distributed in this
+> repository; see [Data and attribution](#data-and-attribution).
+
 ## Results
 
 Trained on the 2010-11 through 2024-25 seasons and scored once on the most
@@ -124,9 +129,16 @@ rolling form describes teams as they were, not as they are.
 
 ## Data and attribution
 
-Statistics are retrieved from [NBA.com](https://www.nba.com/stats) through the
-unofficial [`nba_api`](https://github.com/swar/nba_api) client, and their use
-here is private and non-commercial.
+**Statistics courtesy of [NBA.com](https://www.nba.com/stats).** They are
+retrieved through the unofficial
+[`nba_api`](https://github.com/swar/nba_api) client, and their use here is
+private and non-commercial.
+
+The few league-wide rates quoted in this README, such as the home win rate
+per season, are the only NBA statistics published here, and they carry the
+attribution above. This project presents no database of comprehensive,
+regularly updated statistics, uses no play-by-play data, and carries no
+sponsorship.
 
 No NBA data is committed to this repository. `data/` is ignored by git, and
 cloning gets you the code that fetches the data, not the data itself. That is
