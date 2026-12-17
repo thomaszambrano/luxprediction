@@ -31,11 +31,12 @@ def make_game(
     home: str = "BOS",
     away: str = "DAL",
     pts: tuple[int, int] = (110, 100),
+    date: str = "2024-01-15",
 ) -> pd.DataFrame:
     columns: dict[str, list[object]] = {
         "SEASON_ID": [season_id, season_id],
         "GAME_ID": [game_id, game_id],
-        "GAME_DATE": ["2024-01-15", "2024-01-15"],
+        "GAME_DATE": [date, date],
         "TEAM_ID": [1610612738, 1610612742],
         "TEAM_ABBREVIATION": [home, away],
         "MATCHUP": [f"{home} vs. {away}", f"{away} @ {home}"],
@@ -55,6 +56,37 @@ def make_clean_game(
     home: str = "BOS",
     away: str = "DAL",
     pts: tuple[int, int] = (110, 100),
+    date: str = "2024-01-15",
 ) -> pd.DataFrame:
     """A frame that already passed cleaning, for tests to corrupt deliberately."""
-    return clean_games(make_game(game_id, season_id, home, away, pts))
+    return clean_games(make_game(game_id, season_id, home, away, pts, date))
+
+
+def make_games(
+    results: list[tuple[int, int]],
+    team: str = "BOS",
+    season_id: str = "22023",
+    start: str = "2024-01-01",
+    gap_days: int = 2,
+) -> pd.DataFrame:
+    """A chronological run of home games for ``team``, one per result pair.
+
+    Each game faces a different opponent so the sequence only exercises the
+    focus team's own history.
+    """
+    opponents = ["DAL", "LAL", "MIA", "PHX", "DEN", "NYK", "CHI", "ATL"]
+    frames = []
+    for index, pts in enumerate(results):
+        date = pd.Timestamp(start) + pd.Timedelta(days=index * gap_days)
+        frames.append(
+            make_game(
+                game_id=f"{season_id}{index:05d}",
+                season_id=season_id,
+                home=team,
+                away=opponents[index % len(opponents)],
+                pts=pts,
+                date=str(date.date()),
+            )
+        )
+
+    return clean_games(pd.concat(frames, ignore_index=True))
