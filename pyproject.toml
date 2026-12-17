@@ -46,6 +46,9 @@ strict = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# src/ is added explicitly: uv sets the macOS hidden flag on the editable
+# install .pth, and CPython >=3.12.12 skips hidden .pth files (site.py).
+pythonpath = ["src", "tests"]
 
 [[tool.mypy.overrides]]
 module = ["nba_api.*"]

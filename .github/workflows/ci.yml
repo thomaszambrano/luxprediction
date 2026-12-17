@@ -12,5 +12,5 @@ jobs:
           python-version: "3.12"
       - run: uv sync --dev
       - run: uv run ruff check .
-      - run: uv run mypy src
+      - run: uv run mypy src tests
       - run: uv run pytest
