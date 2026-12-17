@@ -20,7 +20,7 @@ dependencies = [
 luxprediction = "luxprediction:main"
 
 [build-system]
-requires = ["uv_build>=0.11.3,<0.12.0"]
+requires = ["uv_build>=0.11.3,<0.14.0"]
 build-backend = "uv_build"
 
 [dependency-groups]
@@ -47,9 +47,11 @@ strict = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# src/ is added explicitly: uv sets the macOS hidden flag on the editable
-# install .pth, and CPython >=3.12.12 skips hidden .pth files (site.py).
-pythonpath = ["src", "tests"]
+# src/ is added explicitly because the editable install does not resolve
+# while this repository sits in an iCloud-synced folder: iCloud sets the
+# macOS UF_HIDDEN flag on the install's .pth file, and CPython >=3.12.12
+# skips hidden .pth files (site.py:176). See docs/decisions/0002.
+pythonpath = ["src"]
 
 [[tool.mypy.overrides]]
 module = ["nba_api.*", "sklearn.*", "joblib.*"]

@@ -94,9 +94,14 @@ uv run pytest                # tests
 
 Design decisions are recorded in [`docs/decisions/`](docs/decisions/).
 
-### A note for macOS
+### A note for macOS and iCloud
 
-`uv` marks the editable install's `.pth` file with the macOS hidden flag, and
-CPython 3.12.12 and later skip hidden `.pth` files. That keeps `src/` out of
-`sys.path`, so scripts need `PYTHONPATH=src` until `uv` is updated. The test
-suite works around this through pytest's `pythonpath` setting.
+Keep this repository out of an iCloud-synced folder such as `~/Documents`.
+iCloud sets the macOS `UF_HIDDEN` flag on the editable install's `.pth` file,
+and CPython 3.12.12 and later deliberately skip hidden `.pth` files, so
+`src/` never enters `sys.path` and `import luxprediction` fails. `chflags
+nohidden` does not stick, because the flag returns on the next install.
+
+Inside an iCloud folder, the test suite still works through pytest's
+`pythonpath` setting, but scripts need `PYTHONPATH=src` or
+`uv run --no-editable`. See [ADR 0002](docs/decisions/0002-environment-constraints.md).
