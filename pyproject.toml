@@ -51,5 +51,5 @@ testpaths = ["tests"]
 pythonpath = ["src", "tests"]
 
 [[tool.mypy.overrides]]
-module = ["nba_api.*"]
+module = ["nba_api.*", "sklearn.*"]
 ignore_missing_imports = true
