@@ -1,9 +1,8 @@
 """Elo ratings, carried forward game by game.
 
 The rating attached to a game is always the rating as it stood *before* that
-game was played, so the feature is leakage-free by construction: the loop
-reads the current rating, writes it to the row, and only then applies the
-result.
+game was played, so the feature is leakage-free by construction: the walk
+records the current rating, then applies the result.
 """
 
 from dataclasses import dataclass
@@ -28,6 +27,16 @@ class EloConfig:
     initial: float = 1500.0
 
 
+@dataclass(frozen=True)
+class Replay:
+    """The result of walking a set of games in order."""
+
+    home_pre: np.ndarray
+    away_pre: np.ndarray
+    expected: np.ndarray
+    final: dict[str, float]
+
+
 def expected_home_win(home_elo: float, away_elo: float, config: EloConfig) -> float:
     """Win probability for the home team under the logistic Elo curve."""
     edge = home_elo + config.home_advantage - away_elo
@@ -35,10 +44,10 @@ def expected_home_win(home_elo: float, away_elo: float, config: EloConfig) -> fl
     return float(1.0 / (1.0 + 10.0 ** (-edge / 400.0)))
 
 
-def add_elo(games: pd.DataFrame, config: EloConfig | None = None) -> pd.DataFrame:
-    """Attach pre-game Elo ratings and the Elo win probability to each game.
+def replay(games: pd.DataFrame, config: EloConfig | None = None) -> Replay:
+    """Walk ``games`` in order, recording pre-game ratings and the final table.
 
-    Expects ``games`` in chronological order, as produced by ``to_game_level``.
+    Expects chronological order, as produced by ``to_game_level``.
     """
     config = config or EloConfig()
 
@@ -63,23 +72,36 @@ def add_elo(games: pd.DataFrame, config: EloConfig | None = None) -> pd.DataFram
                 ratings[team] += config.mean_reversion * (config.initial - ratings[team])
             last_season[team] = season
 
-        home_elo = ratings[home_teams[i]]
-        away_elo = ratings[away_teams[i]]
-        home_pre[i] = home_elo
-        away_pre[i] = away_elo
-
-        probability = expected_home_win(home_elo, away_elo, config)
+        home_pre[i] = ratings[home_teams[i]]
+        away_pre[i] = ratings[away_teams[i]]
+        probability = expected_home_win(home_pre[i], away_pre[i], config)
         expected[i] = probability
 
         # Update only after the pre-game ratings are recorded.
         surprise = config.k * (float(home_won[i]) - probability)
-        ratings[home_teams[i]] = home_elo + surprise
-        ratings[away_teams[i]] = away_elo - surprise
+        ratings[home_teams[i]] += surprise
+        ratings[away_teams[i]] -= surprise
+
+    return Replay(home_pre=home_pre, away_pre=away_pre, expected=expected, final=ratings)
+
+
+def add_elo(games: pd.DataFrame, config: EloConfig | None = None) -> pd.DataFrame:
+    """Attach pre-game Elo ratings and the Elo win probability to each game."""
+    walk = replay(games, config)
 
     result = games.copy()
-    result["home_elo_pre"] = home_pre
-    result["away_elo_pre"] = away_pre
-    result["elo_diff"] = home_pre - away_pre
-    result["elo_expected_home_win"] = expected
+    result["home_elo_pre"] = walk.home_pre
+    result["away_elo_pre"] = walk.away_pre
+    result["elo_diff"] = walk.home_pre - walk.away_pre
+    result["elo_expected_home_win"] = walk.expected
 
     return result
+
+
+def current_ratings(games: pd.DataFrame, config: EloConfig | None = None) -> dict[str, float]:
+    """Every team's rating after the last game in ``games``.
+
+    This is what a forecast for an unplayed game needs: the rating each team
+    carries now, not the rating it carried before some past game.
+    """
+    return replay(games, config).final
