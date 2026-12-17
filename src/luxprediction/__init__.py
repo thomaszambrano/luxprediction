@@ -1,2 +1,8 @@
+import logging
+
+from luxprediction.pipeline import run
+
+
 def main() -> None:
-    print("Hello from ml-bball!")
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    run()

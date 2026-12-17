@@ -34,7 +34,7 @@ def test_first_game_of_season_has_no_rest() -> None:
     team_games = add_rest(to_team_games(to_game_level(make_games([(110, 100)] * 3))))
     focus = team_games[team_games["team"] == "BOS"].reset_index(drop=True)
 
-    assert pd.isna(focus.loc[0, "rest_days"])
+    assert bool(focus["rest_days"].isna().iloc[0])
     assert focus.loc[0, "games_played"] == 0
     assert focus.loc[1, "rest_days"] == 2
     assert focus.loc[2, "games_played"] == 2
