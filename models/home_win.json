@@ -1,0 +1,25 @@
+{
+  "trained_at": "2026-12-17T13:36:59+00:00",
+  "train_seasons": "2010-2023",
+  "features": [
+    "elo_diff",
+    "net_rating_diff_10",
+    "net_rating_diff_5",
+    "rest_diff",
+    "home_is_back_to_back",
+    "away_is_back_to_back",
+    "home_win_pct_10",
+    "away_win_pct_10",
+    "home_efg_pct_10",
+    "away_efg_pct_10"
+  ],
+  "scores": {
+    "test": {
+      "games": 2643,
+      "log_loss": 0.6073,
+      "brier": 0.2097,
+      "accuracy": 0.6757,
+      "roc_auc": 0.7254
+    }
+  }
+}

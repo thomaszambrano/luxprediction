@@ -8,6 +8,7 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "joblib>=1.6.0",
     "nba-api>=1.12.0",
     "numpy>=2.5.4",
     "pandas>=3.1.0",
@@ -51,5 +52,5 @@ testpaths = ["tests"]
 pythonpath = ["src", "tests"]
 
 [[tool.mypy.overrides]]
-module = ["nba_api.*", "sklearn.*"]
+module = ["nba_api.*", "sklearn.*", "joblib.*"]
 ignore_missing_imports = true
