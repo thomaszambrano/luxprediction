@@ -96,6 +96,13 @@ uv run python scripts/track_record.py
 A test score says how a model did on the past. Only a log written before
 tip-off can say whether it is still working now.
 
+That report includes a drift check: the shift in log-odds that would best fit
+the results so far, its 95% interval, and the log loss that correcting it
+would actually earn. It gates on the payoff rather than on significance,
+because a base-rate gap can be real and still be worth less than the risk of
+chasing it -- which is exactly what happened on the 2026-27 season, and why
+no recalibration was shipped.
+
 Predicting refuses rather than guesses in two cases: if the saved model's
 feature list no longer matches the code, and if the newest game on disk is
 more than a week older than the games being predicted, which would mean the
@@ -121,9 +128,17 @@ rolling form describes teams as they were, not as they are.
   over 396 games, against 0.6050 on the test season. It still beats Elo alone
   (0.6672) and always-home (0.7018) by a clear margin, but the calibration
   table shows it over-predicting home wins by 6-10 points between 40% and 80%.
-  The home win rate so far this season is 0.510. The model has never been
-  trained on a season anywhere near that flat, and recency weighting or a
-  recalibrated intercept is the obvious next thing to try.
+  The home win rate so far this season is 0.510, and the model has never been
+  trained on a season anywhere near that flat.
+- **The obvious fix for that does not work, and was not shipped.** Recency
+  weighting, truncated training windows, a league-rate feature and an online
+  intercept correction were all tried. None beat the baseline on the
+  validation seasons, because those seasons are already calibrated and so
+  contain no drift to select a remedy against. Fitting the best possible
+  intercept while looking at the live results -- cheating -- earns 0.0061 of
+  log loss, which is the ceiling for the whole family; the honest version
+  earns 0.0023 on the live season while costing up to 0.0042 on the test
+  season. See [ADR 0004](docs/decisions/0004-recalibration-was-not-worth-it.md).
 - **Unofficial data source.** The NBA stats API is not a supported public API.
   It is rate limited and can change without notice.
 

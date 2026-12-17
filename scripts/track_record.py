@@ -9,7 +9,7 @@ from pathlib import Path
 from luxprediction.models.baseline import always_home, elo_only
 from luxprediction.models.evaluate import compare
 from luxprediction.predict import load_history
-from luxprediction.track import load_record, settle, track_calibration
+from luxprediction.track import load_record, settle, track_calibration, track_drift
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +43,23 @@ def main(
     )
     logger.info("LIVE TRACK RECORD\n%s\n", table.to_string(index=False))
     logger.info("CALIBRATION\n%s\n", track_calibration(settled).to_string(index=False))
+
+    drift = track_drift(settled)
+    low, high = drift.interval
+    logger.info(
+        "DRIFT\n  predicted %.3f  observed %.3f  offset %+.3f  95%% interval [%+.3f, %+.3f]"
+        "\n  correcting it would earn at most %.4f of log loss",
+        drift.predicted,
+        drift.observed,
+        drift.offset,
+        low,
+        high,
+        drift.expected_gain,
+    )
+    if drift.actionable:
+        logger.info("  Worth retraining or recalibrating.\n")
+    else:
+        logger.info("  Not worth acting on: leave the model alone.\n")
 
     first, last = settled["game_date"].min().date(), settled["game_date"].max().date()
     logger.info("Covering games from %s to %s.", first, last)

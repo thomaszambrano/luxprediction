@@ -1,15 +1,18 @@
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
 from luxprediction.models.persist import ModelCard
 from luxprediction.track import (
+    fit_offset,
     latest_per_game,
     load_record,
     record,
     settle,
     track_calibration,
+    track_drift,
     track_record,
 )
 
@@ -130,3 +133,75 @@ def test_calibration_covers_every_settled_prediction(tmp_path: Path) -> None:
 def test_load_record_says_so_when_nothing_was_ever_predicted(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="No prediction log"):
         load_record(tmp_path)
+
+
+def settled_frame(probability: float, wins: int, losses: int) -> pd.DataFrame:
+    total = wins + losses
+    return pd.DataFrame(
+        {
+            "game_id": [str(i) for i in range(total)],
+            "home_win_probability": [probability] * total,
+            "home_win": [1] * wins + [0] * losses,
+        }
+    )
+
+
+def test_fit_offset_recovers_a_shift_that_was_put_there() -> None:
+    # 600 games predicted at 0.70 that actually came in at 0.60. The shift in
+    # log-odds between those two rates is the answer the solver should find.
+    expected = np.log(0.6 / 0.4) - np.log(0.7 / 0.3)
+
+    offset, std_err = fit_offset(np.full(600, 0.70), np.array([1] * 360 + [0] * 240))
+
+    assert offset == pytest.approx(expected, abs=1e-6)
+    assert 0.0 < std_err < 0.2
+
+
+def test_no_drift_leaves_the_offset_at_zero() -> None:
+    drift = track_drift(settled_frame(0.60, wins=300, losses=200))
+
+    assert drift.offset == pytest.approx(0.0, abs=1e-6)
+    assert not drift.actionable
+
+
+def test_a_large_and_certain_gap_is_worth_acting_on() -> None:
+    # 1000 games predicted at 0.65 that came in at 0.50: far too big to be
+    # sampling noise at this sample size.
+    drift = track_drift(settled_frame(0.65, wins=500, losses=500))
+
+    assert drift.offset < -0.5
+    low, high = drift.interval
+    assert high < 0
+    assert drift.actionable
+
+
+def test_the_same_gap_is_not_actionable_on_a_short_sample() -> None:
+    """The gate is the point: a gap this size on 60 games is a coin flip.
+
+    Recalibrating here would fit noise, which is exactly what the 2026-27
+    backtest showed costs more than it earns.
+    """
+    drift = track_drift(settled_frame(0.65, wins=30, losses=30))
+
+    assert drift.offset < -0.5
+    assert not drift.actionable
+
+
+def test_a_real_but_small_gap_is_not_worth_acting_on() -> None:
+    """The 2026-27 season as it actually stood: 396 games, offset -0.24.
+
+    The interval excludes zero, so a significance test would say to act. The
+    payoff does not justify it, and the backtest agreed: the best honest
+    correction earned 0.002 while costing up to 0.004 on an undrifted season.
+    """
+    drift = track_drift(settled_frame(0.561, wins=202, losses=194))
+
+    low, high = drift.interval
+    assert high < 0, "the gap really is distinguishable from zero"
+    assert drift.expected_gain < 0.01
+    assert not drift.actionable
+
+
+def test_track_drift_refuses_an_empty_frame() -> None:
+    with pytest.raises(ValueError, match="no settled predictions"):
+        track_drift(settled_frame(0.6, wins=0, losses=0))
