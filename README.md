@@ -80,6 +80,17 @@ uv run luxprediction-predict
 2026-12-17 POR @ IND                48.9%       POR      -118
 ```
 
+Every prediction is appended to `data/predictions/predictions.csv` before the
+games are played, stamped with the time and the model that made it. Once they
+have been played, settle them against the results:
+
+```bash
+uv run python scripts/track_record.py
+```
+
+A test score says how a model did on the past. Only a log written before
+tip-off can say whether it is still working now.
+
 Predicting refuses rather than guesses in two cases: if the saved model's
 feature list no longer matches the code, and if the newest game on disk is
 more than a week older than the games being predicted, which would mean the
@@ -100,14 +111,44 @@ rolling form describes teams as they were, not as they are.
 - **One test season.** The headline numbers come from 1,322 games. That is
   enough to separate the model from both baselines, but not enough to read
   small differences between model variants.
+- **It is doing worse right now than on the test season.** Replaying the
+  2026-27 season to date through the serving path gives a log loss of 0.6421
+  over 396 games, against 0.6050 on the test season. It still beats Elo alone
+  (0.6672) and always-home (0.7018) by a clear margin, but the calibration
+  table shows it over-predicting home wins by 6-10 points between 40% and 80%.
+  The home win rate so far this season is 0.510. The model has never been
+  trained on a season anywhere near that flat, and recency weighting or a
+  recalibrated intercept is the obvious next thing to try.
 - **Unofficial data source.** The NBA stats API is not a supported public API.
   It is rate limited and can change without notice.
+
+## Data and attribution
+
+Statistics are retrieved from [NBA.com](https://www.nba.com/stats) through the
+unofficial [`nba_api`](https://github.com/swar/nba_api) client, and their use
+here is private and non-commercial.
+
+No NBA data is committed to this repository. `data/` is ignored by git, and
+cloning gets you the code that fetches the data, not the data itself. That is
+deliberate: the [NBA.com Terms of Use](https://www.nba.com/termsofuse) reserve
+the right to reproduce, republish and distribute NBA statistics, and restrict
+their use to private, non-commercial purposes. The same terms rule out any use
+connected to gambling or fantasy games.
+
+Run it yourself and the stats land on your machine under your own reading of
+those terms. See [ADR 0003](docs/decisions/0003-data-source-terms.md).
 
 ## Not betting advice
 
 This is a learning project in applied ML engineering. It is not a betting
 tool, its probabilities carry no edge over any market, and it should not be
 used to decide where to put money.
+
+## License
+
+The code is MIT licensed; see [LICENSE](LICENSE). The license covers this
+repository's code only. It says nothing about NBA statistics fetched by it,
+which stay subject to NBA.com's terms.
 
 ## Development
 

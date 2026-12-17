@@ -125,3 +125,27 @@ def test_matches_the_training_pipeline_for_the_same_game() -> None:
         "rest_diff",
     ):
         assert from_schedule[column] == pytest.approx(from_training[column], nan_ok=True), column
+
+
+def test_opening_night_has_no_form_but_still_builds() -> None:
+    """The first games of a season have no history in that season at all.
+    Elo carries over; every window is undefined."""
+    last_season = to_game_level(make_games([(110, 100)] * 10, season_id="22022"))
+    scheduled = schedule("BOS", "DAL", "2024-10-22", season=2023)
+
+    built = build_upcoming(scheduled, last_season)
+
+    assert len(built) == 1
+    assert pd.isna(built["home_win_pct_10"].iloc[0])
+    assert bool(built["home_games_played"].isna().iloc[0])
+    # Elo is the one thing that survives the season boundary.
+    assert built["home_elo_pre"].iloc[0] != built["away_elo_pre"].iloc[0]
+
+
+def test_current_form_is_empty_when_the_season_has_not_started() -> None:
+    history = to_game_level(make_games([(110, 100)] * 5, season_id="22022"))
+
+    form = current_form(history, season=2023)
+
+    assert form.empty
+    assert "win_pct_10" in form.columns

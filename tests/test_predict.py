@@ -13,6 +13,7 @@ from luxprediction.predict import (
     format_slate,
     predict_games,
 )
+from luxprediction.track import RECORD_COLUMNS
 
 
 def card(features: list[str]) -> ModelCard:
@@ -81,6 +82,17 @@ def test_the_favourite_follows_the_probability() -> None:
     expected = "BOS" if float(row["home_win_probability"]) >= 0.5 else "DAL"
     assert row["favourite"] == expected
     assert row["matchup"] == "DAL @ BOS"
+
+
+def test_predictions_carry_what_the_log_records() -> None:
+    """The log is written straight from this frame, so every column it stores
+    has to be here. A fixture-built slate would not have caught this."""
+    history, scheduled = history_and_slate()
+    model = fit(_trainable(history))
+
+    predictions = predict_games(scheduled, history, model)
+
+    assert set(RECORD_COLUMNS) - {"made_at", "model_trained_at"} <= set(predictions.columns)
 
 
 def test_format_slate_renders_percentages() -> None:

@@ -18,6 +18,7 @@ from luxprediction.features.elo import add_elo
 from luxprediction.features.upcoming import build_upcoming
 from luxprediction.models.persist import ModelCard, load_card, load_model
 from luxprediction.models.train import FEATURE_COLUMNS, predict
+from luxprediction.track import record
 
 logger = logging.getLogger(__name__)
 
@@ -90,7 +91,11 @@ def predict_games(
 
     ordered = features.sort_values("home_win_probability", ascending=False)
 
-    return ordered[["game_id", *OUTPUT_COLUMNS]].reset_index(drop=True)
+    # Teams travel alongside the display columns: the prediction log stores
+    # them, and "matchup" is for reading, not for joining on.
+    kept = ["game_id", "home_team", "away_team", *OUTPUT_COLUMNS]
+
+    return ordered[kept].reset_index(drop=True)
 
 
 def forecast(
@@ -130,4 +135,9 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     predictions = forecast()
     print(format_slate(predictions))
+
+    # Written down before tip-off, which is the only way the forecast can be
+    # honestly scored once the games are played.
+    record(predictions, load_card())
+
     print("\nProbabilities are estimates from team-level data. Not betting advice.")

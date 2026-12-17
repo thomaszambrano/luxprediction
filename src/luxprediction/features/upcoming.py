@@ -16,6 +16,14 @@ from luxprediction.features.rolling import DEFAULT_WINDOWS, to_team_games
 SCHEDULE_COLUMNS = ["game_id", "game_date", "season", "home_team", "away_team"]
 
 
+def form_fields(windows: tuple[int, ...]) -> list[str]:
+    return [
+        f"{stat}_{n}"
+        for n in windows
+        for stat in ("win_pct", "pts_for_avg", "pts_against_avg", "net_rating", "efg_pct")
+    ]
+
+
 def current_form(
     history: pd.DataFrame, season: int, windows: tuple[int, ...] = DEFAULT_WINDOWS
 ) -> pd.DataFrame:
@@ -28,6 +36,22 @@ def current_form(
     team_games = to_team_games(history[history["season"] == season])
     team_games = team_games.sort_values(["team", "game_date", "game_id"])
 
+    if team_games.empty:
+        # Opening night: nobody has played this season. Every window is
+        # undefined, which is what the first games of any season look like
+        # anyway, and Elo still carries over from the season before.
+        # Dtypes are set explicitly: an empty frame of object columns would
+        # fail on the date arithmetic downstream rather than yield NaT.
+        empty = pd.DataFrame(
+            {
+                "last_game_date": pd.Series(dtype=history["game_date"].dtype),
+                "games_played": pd.Series(dtype="int64"),
+                **{field: pd.Series(dtype="float64") for field in form_fields(windows)},
+            }
+        )
+        empty.index.name = "team"
+        return empty
+
     rows = []
     for team, played in team_games.groupby("team", sort=True):
         row: dict[str, object] = {
@@ -37,16 +61,7 @@ def current_form(
         }
         for n in windows:
             if len(played) < n:
-                row |= dict.fromkeys(
-                    (
-                        f"win_pct_{n}",
-                        f"pts_for_avg_{n}",
-                        f"pts_against_avg_{n}",
-                        f"net_rating_{n}",
-                        f"efg_pct_{n}",
-                    ),
-                    float("nan"),
-                )
+                row |= dict.fromkeys(form_fields((n,)), float("nan"))
                 continue
 
             recent = played.tail(n)
