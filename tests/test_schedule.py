@@ -8,11 +8,16 @@ from luxprediction.data.schedule import (
     FINAL,
     LIVE,
     SCHEDULED,
+    as_utc,
     next_slate,
     save_schedule,
     slate,
     unplayed,
 )
+
+# The schedule tests pin the clock. Without it they would pass until the
+# fixture dates slid into the past and then start failing on their own.
+BEFORE_ANY_TIPOFF = "2026-10-01T00:00:00Z"
 
 
 def make_schedule(rows: list[tuple[str, str, str, str, int]]) -> pd.DataFrame:
@@ -47,7 +52,7 @@ def test_unplayed_keeps_only_scheduled_games() -> None:
         ]
     )
 
-    assert list(unplayed(schedule)["game_id"]) == ["0022600003"]
+    assert list(unplayed(schedule, now=BEFORE_ANY_TIPOFF)["game_id"]) == ["0022600003"]
 
 
 def test_unplayed_drops_preseason_and_all_star() -> None:
@@ -60,7 +65,10 @@ def test_unplayed_drops_preseason_and_all_star() -> None:
         ]
     )
 
-    assert list(unplayed(schedule)["game_id"]) == ["0022600001", "0042600001"]
+    assert list(unplayed(schedule, now=BEFORE_ANY_TIPOFF)["game_id"]) == [
+        "0022600001",
+        "0042600001",
+    ]
 
 
 def test_slate_returns_one_date() -> None:
@@ -72,7 +80,10 @@ def test_slate_returns_one_date() -> None:
         ]
     )
 
-    assert list(slate(schedule, "2026-12-18")["game_id"]) == ["0022600002", "0022600003"]
+    assert list(slate(schedule, "2026-12-18", now=BEFORE_ANY_TIPOFF)["game_id"]) == [
+        "0022600002",
+        "0022600003",
+    ]
 
 
 def test_slate_never_returns_a_played_game() -> None:
@@ -83,7 +94,7 @@ def test_slate_never_returns_a_played_game() -> None:
         ]
     )
 
-    assert list(slate(schedule, "2026-12-17")["game_id"]) == ["0022600002"]
+    assert list(slate(schedule, "2026-12-17", now=BEFORE_ANY_TIPOFF)["game_id"]) == ["0022600002"]
 
 
 def test_next_slate_skips_days_that_are_already_played() -> None:
@@ -95,7 +106,7 @@ def test_next_slate_skips_days_that_are_already_played() -> None:
         ]
     )
 
-    nxt = next_slate(schedule)
+    nxt = next_slate(schedule, now=BEFORE_ANY_TIPOFF)
 
     assert list(nxt["game_id"]) == ["0022600002"]
     assert nxt["game_date"].iloc[0] == pd.Timestamp("2026-12-18")
@@ -105,7 +116,7 @@ def test_next_slate_raises_when_the_season_is_over() -> None:
     schedule = make_schedule([("0022600001", "2026-12-17", "BOS", "LAL", FINAL)])
 
     with pytest.raises(ValueError, match="no unplayed games"):
-        next_slate(schedule)
+        next_slate(schedule, now=BEFORE_ANY_TIPOFF)
 
 
 def test_schedule_carries_the_columns_the_feature_builder_needs() -> None:
@@ -113,7 +124,7 @@ def test_schedule_carries_the_columns_the_feature_builder_needs() -> None:
 
     schedule = make_schedule([("0022600001", "2026-12-17", "BOS", "LAL", SCHEDULED)])
 
-    assert set(SCHEDULE_COLUMNS) <= set(unplayed(schedule).columns)
+    assert set(SCHEDULE_COLUMNS) <= set(unplayed(schedule, now=BEFORE_ANY_TIPOFF).columns)
 
 
 def test_save_schedule_is_dated_by_season(tmp_path: Path) -> None:
@@ -123,3 +134,50 @@ def test_save_schedule_is_dated_by_season(tmp_path: Path) -> None:
 
     assert path.name == "schedule_2026-27.parquet"
     assert len(pd.read_parquet(path)) == 1
+
+
+def test_a_game_that_has_tipped_off_is_dropped_even_if_the_status_lags() -> None:
+    """The bug this guards: the NBA feed can read SCHEDULED after tip-off.
+
+    A prediction for NYK-SAS was logged two minutes into the game because the
+    status had not flipped yet. The tip-off time is the authority.
+    """
+    schedule = make_schedule(
+        [
+            ("0022600010", "2026-12-25", "NYK", "SAS", SCHEDULED),
+            ("0022600011", "2026-12-25", "BOS", "MIA", SCHEDULED),
+        ]
+    )
+    schedule.loc[0, "tipoff_utc"] = pd.Timestamp("2026-12-25T17:00:00Z")
+    schedule.loc[1, "tipoff_utc"] = pd.Timestamp("2026-12-25T19:30:00Z")
+
+    still_open = unplayed(schedule, now="2026-12-25T17:01:58Z")
+
+    assert list(still_open["game_id"]) == ["0022600011"]
+
+
+def test_a_game_without_a_tipoff_time_falls_back_to_its_status() -> None:
+    schedule = make_schedule([("0022600010", "2026-12-25", "NYK", "SAS", SCHEDULED)])
+    schedule.loc[0, "tipoff_utc"] = pd.NaT
+
+    assert len(unplayed(schedule, now="2026-12-25T23:00:00Z")) == 1
+
+
+def test_next_slate_rolls_forward_when_todays_games_have_all_started() -> None:
+    schedule = make_schedule(
+        [
+            ("0022600010", "2026-12-25", "NYK", "SAS", SCHEDULED),
+            ("0022600020", "2026-12-26", "DEN", "PHX", SCHEDULED),
+        ]
+    )
+    schedule.loc[0, "tipoff_utc"] = pd.Timestamp("2026-12-25T17:00:00Z")
+    schedule.loc[1, "tipoff_utc"] = pd.Timestamp("2026-12-26T18:00:00Z")
+
+    nxt = next_slate(schedule, now="2026-12-25T20:00:00Z")
+
+    assert list(nxt["game_id"]) == ["0022600020"]
+
+
+def test_a_naive_moment_is_read_as_utc() -> None:
+    assert as_utc("2026-12-25T17:00:00") == pd.Timestamp("2026-12-25T17:00:00Z")
+    assert as_utc(pd.Timestamp("2026-12-25T12:00:00-05:00")) == pd.Timestamp("2026-12-25T17:00:00Z")

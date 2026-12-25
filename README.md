@@ -96,6 +96,18 @@ uv run python scripts/track_record.py
 A test score says how a model did on the past. Only a log written before
 tip-off can say whether it is still working now.
 
+One command does the whole round, and a scheduler runs it every morning at
+08:00 local, hours before the earliest tip-off of any day:
+
+```bash
+uv run python scripts/daily.py
+cp deploy/com.luxprediction.daily.plist ~/Library/LaunchAgents/   # see the file's header
+```
+
+It runs locally rather than in CI deliberately: the NBA's stats endpoints
+routinely refuse datacentre addresses, and a scheduled job that is silently
+blocked is worse than having none.
+
 That report includes a drift check: the shift in log-odds that would best fit
 the results so far, its 95% interval, and the log loss that correcting it
 would actually earn. It gates on the payoff rather than on significance,

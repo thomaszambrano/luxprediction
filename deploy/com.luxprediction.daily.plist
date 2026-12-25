@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Runs the daily job once every morning, well before the earliest tip-off.
+
+  The earliest game observed in a season starts at 17:00 UTC (noon Eastern,
+  on Christmas and some weekends); most start after 23:00 UTC. Running at
+  08:00 local leaves hours of margin, which matters because a prediction
+  written after tip-off is not a prediction.
+
+  Install:
+    cp deploy/com.luxprediction.daily.plist ~/Library/LaunchAgents/
+    launchctl load ~/Library/LaunchAgents/com.luxprediction.daily.plist
+  Remove:
+    launchctl unload ~/Library/LaunchAgents/com.luxprediction.daily.plist
+    rm ~/Library/LaunchAgents/com.luxprediction.daily.plist
+
+  Replace PROJECT_DIR and UV_PATH with the output of `pwd` and `which uv`.
+  It runs locally rather than in CI on purpose: the NBA's stats endpoints
+  routinely refuse datacentre addresses, and a scheduled job that is silently
+  blocked is worse than no job at all.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.luxprediction.daily</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/zsh</string>
+    <string>-lc</string>
+    <string>cd PROJECT_DIR &amp;&amp; PYTHONPATH=src UV_PATH run python scripts/daily.py</string>
+  </array>
+  <key>StartCalendarInterval</key>
+  <dict><key>Hour</key><integer>8</integer><key>Minute</key><integer>0</integer></dict>
+  <!-- If the machine was asleep at 08:00, run as soon as it wakes. -->
+  <key>RunAtLoad</key><false/>
+  <key>StandardOutPath</key><string>PROJECT_DIR/data/daily.log</string>
+  <key>StandardErrorPath</key><string>PROJECT_DIR/data/daily.log</string>
+</dict>
+</plist>

@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pandas as pd
 import pytest
 from conftest import make_games
@@ -10,10 +12,11 @@ from luxprediction.predict import (
     StaleHistoryError,
     check_history,
     check_model,
+    forecast_and_record,
     format_slate,
     predict_games,
 )
-from luxprediction.track import RECORD_COLUMNS
+from luxprediction.track import RECORD_COLUMNS, load_record
 
 
 def card(features: list[str]) -> ModelCard:
@@ -115,3 +118,25 @@ def _trainable(history: pd.DataFrame) -> pd.DataFrame:
         games[column] = games[column].astype(float).fillna(0.0)
 
     return games
+
+
+def test_forecasting_for_the_record_actually_writes_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The bug this guards: a scheduled run called forecast and logged nothing.
+
+    forecast returns a frame and says nothing about storing it, so a caller
+    that only wants the numbers looks identical to one that owes the log an
+    entry. The daily job was the second kind and behaved like the first for a
+    full run, reporting success the whole time.
+    """
+    history, scheduled = history_and_slate()
+    predictions = predict_games(scheduled, history, fit(_trainable(history)))
+
+    monkeypatch.setattr("luxprediction.predict.forecast", lambda **kwargs: predictions)
+    monkeypatch.setattr("luxprediction.predict.load_card", lambda *a, **k: card(FEATURE_COLUMNS))
+
+    returned = forecast_and_record(predictions_dir=tmp_path)
+
+    assert (tmp_path / "predictions.csv").exists(), "forecasting for the record must record"
+    assert len(load_record(tmp_path)) == len(returned)

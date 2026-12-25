@@ -122,6 +122,26 @@ def forecast(
     return predict_games(games, history, load_model(models_dir))
 
 
+def forecast_and_record(
+    on: str | pd.Timestamp | None = None,
+    season: int | None = None,
+    interim_dir: Path = Path("data/interim"),
+    models_dir: Path = Path("models"),
+    predictions_dir: Path = Path("data/predictions"),
+) -> pd.DataFrame:
+    """Forecast a slate and write it down, which is one action, not two.
+
+    Keeping the two apart invited exactly the mistake it caused: a scheduled
+    run called ``forecast`` alone and quietly threw every prediction away,
+    so the log stopped growing while the job reported success. Anything that
+    forecasts for the record goes through here.
+    """
+    predictions = forecast(on=on, season=season, interim_dir=interim_dir, models_dir=models_dir)
+    record(predictions, load_card(models_dir), predictions_dir)
+
+    return predictions
+
+
 def format_slate(predictions: pd.DataFrame) -> str:
     table = predictions.copy()
     table["home_win_probability"] = (table["home_win_probability"] * 100).map("{:.1f}%".format)
@@ -133,11 +153,9 @@ def format_slate(predictions: pd.DataFrame) -> str:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    predictions = forecast()
-    print(format_slate(predictions))
-
     # Written down before tip-off, which is the only way the forecast can be
     # honestly scored once the games are played.
-    record(predictions, load_card())
+    predictions = forecast_and_record()
+    print(format_slate(predictions))
 
     print("\nProbabilities are estimates from team-level data. Not betting advice.")

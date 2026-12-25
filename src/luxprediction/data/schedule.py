@@ -70,33 +70,62 @@ def fetch_schedule(season: int) -> pd.DataFrame:
     return schedule.sort_values(["game_date", "game_id"], ignore_index=True)
 
 
+def as_utc(moment: str | pd.Timestamp | None) -> pd.Timestamp:
+    """Now, or the given moment, in UTC. A naive input is read as UTC."""
+    if moment is None:
+        return pd.Timestamp.now(tz="UTC")
+
+    stamp = pd.Timestamp(moment)
+    return stamp.tz_localize("UTC") if stamp.tzinfo is None else stamp.tz_convert("UTC")
+
+
 def unplayed(
     schedule: pd.DataFrame,
     season_types: tuple[str, ...] = PREDICTABLE_TYPES,
+    now: str | pd.Timestamp | None = None,
 ) -> pd.DataFrame:
     """Games that have not tipped off, of the types the model is trained on.
 
     Preseason and all-star games are dropped: the historical data excludes
     them, so the model has never seen a game of either kind.
+
+    The status alone is not enough. The NBA's feed lags, and a game can still
+    read SCHEDULED minutes after the ball is in the air -- which is how a
+    prediction once got logged two minutes into a game it claimed to forecast.
+    The tip-off time is checked too, and it wins when the two disagree. A game
+    with no published tip-off time falls back to its status.
     """
+    moment = as_utc(now)
     scheduled = schedule["status"] == SCHEDULED
-    return schedule[scheduled & schedule["season_type"].isin(season_types)].reset_index(drop=True)
+    started = schedule["tipoff_utc"].notna() & (schedule["tipoff_utc"] <= moment)
+
+    kept = scheduled & ~started & schedule["season_type"].isin(season_types)
+    return schedule[kept].reset_index(drop=True)
 
 
-def slate(schedule: pd.DataFrame, on: str | pd.Timestamp) -> pd.DataFrame:
+def slate(
+    schedule: pd.DataFrame,
+    on: str | pd.Timestamp,
+    now: str | pd.Timestamp | None = None,
+) -> pd.DataFrame:
     """The unplayed games of a single date."""
     day = pd.Timestamp(on).normalize()
-    games = unplayed(schedule)
+    games = unplayed(schedule, now=now)
     return games[games["game_date"] == day].reset_index(drop=True)
 
 
-def next_slate(schedule: pd.DataFrame) -> pd.DataFrame:
-    """The next date that still has unplayed games, and all of its games."""
-    games = unplayed(schedule)
+def next_slate(schedule: pd.DataFrame, now: str | pd.Timestamp | None = None) -> pd.DataFrame:
+    """The next date that still has unplayed games, and all of its games.
+
+    If every game of today has already tipped off, the next slate is
+    tomorrow's. Rolling forward is the right answer: there is nothing left to
+    forecast today.
+    """
+    games = unplayed(schedule, now=now)
     if games.empty:
         raise ValueError("the schedule has no unplayed games left")
 
-    return slate(schedule, games["game_date"].min())
+    return slate(schedule, games["game_date"].min(), now=now)
 
 
 def save_schedule(schedule: pd.DataFrame, season: int, raw_dir: Path) -> Path:
