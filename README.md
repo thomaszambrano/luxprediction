@@ -124,12 +124,12 @@ rolling form describes teams as they were, not as they are.
   enough to separate the model from both baselines, but not enough to read
   small differences between model variants.
 - **It is doing worse right now than on the test season.** Replaying the
-  2026-27 season to date through the serving path gives a log loss of 0.6421
-  over 396 games, against 0.6050 on the test season. It still beats Elo alone
-  (0.6672) and always-home (0.7018) by a clear margin, but the calibration
-  table shows it over-predicting home wins by 6-10 points between 40% and 80%.
-  The home win rate so far this season is 0.510, and the model has never been
-  trained on a season anywhere near that flat.
+  2026-27 season to date gives a log loss of 0.6435 over 453 games, against
+  0.6050 on the test season. It still beats Elo alone (0.6733) and
+  always-home (0.7030) by a clear margin, but the calibration table shows it
+  over-predicting home wins by 6-11 points between 40% and 80%. The home win
+  rate so far this season is 0.503, and the model has never been trained on a
+  season anywhere near that flat.
 - **The obvious fix for that does not work, and was not shipped.** Recency
   weighting, truncated training windows, a league-rate feature and an online
   intercept correction were all tried. None beat the baseline on the

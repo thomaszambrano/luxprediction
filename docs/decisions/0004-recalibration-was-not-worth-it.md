@@ -95,3 +95,15 @@ whichever end of the interval sits nearest zero.
   is a decision made on evidence, not on the first 396 games of a season.
 - A negative result is recorded rather than discarded, so the next person to
   notice the calibration gap does not repeat the sweep.
+
+## Follow-up, 2026-12-25
+
+Nine days and 57 games later the monitor was checked again. The live season
+now stands at 453 games, a log loss of 0.6435 and a home win rate of 0.503.
+The fitted offset has firmed up from -0.241 to -0.267 and its interval,
+[-0.467, -0.067], now sits entirely below zero.
+
+The expected gain is still 0.0005, so `actionable` remains false. This is the
+behaviour the decision predicted: the gap is becoming more certain without
+becoming more valuable, because the payoff grows with the square of the
+offset and the offset is barely moving. Nothing was changed.
